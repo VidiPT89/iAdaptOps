@@ -44,7 +44,7 @@ final class PlanPacingTests: XCTestCase {
         var profile = HealthProfile(conditions: [.chronicFatigue])
         for index in 1...3 {
             XCTAssertFalse(profile.canStepUp(phase: 2))
-            profile = profile.answering(.good, session: "\(index)", phase: 2, hadDiscomfort: false)
+            profile = profile.answering(.good, session: "\(index)", phase: 2, isConclusive: true)
         }
         XCTAssertEqual(profile.allowedStage, 0)
         XCTAssertTrue(profile.canStepUp(phase: 2))
@@ -57,20 +57,20 @@ final class PlanPacingTests: XCTestCase {
 
     func testTirednessOrStrongDiscomfortStartTheCountAgain() {
         var profile = HealthProfile(conditions: [.pots])
-        profile = profile.answering(.good, session: "1", phase: 3, hadDiscomfort: false)
+        profile = profile.answering(.good, session: "1", phase: 3, isConclusive: true)
         XCTAssertEqual(profile.pacing?.goodInARow, 1)
-        XCTAssertEqual(profile.answering(.tired, session: "2", phase: 3, hadDiscomfort: false).pacing?.goodInARow, 0)
-        XCTAssertEqual(profile.answering(.good, session: "2", phase: 3, hadDiscomfort: true).pacing?.goodInARow, 0)
+        XCTAssertEqual(profile.answering(.tired, session: "2", phase: 3, isConclusive: true).pacing?.goodInARow, 0)
+        XCTAssertEqual(profile.answering(.good, session: "2", phase: 3, isConclusive: false).pacing?.goodInARow, 0)
     }
 
     func testABadRecoveryMakesThePlanGentlerAndStopsAtTheGentlest() {
         var profile = HealthProfile(activity: .regular)
         let before = CarePlanGenerator.days(for: profile)[27]
-        profile = profile.answering(.worse, session: "1", phase: 3, hadDiscomfort: false)
+        profile = profile.answering(.worse, session: "1", phase: 3, isConclusive: true)
         XCTAssertEqual(profile.allowedStage, 2)
         XCTAssertLessThan(effort(CarePlanGenerator.days(for: profile)[27]), effort(before))
         for index in 2...6 {
-            profile = profile.answering(.worse, session: "\(index)", phase: 3, hadDiscomfort: false)
+            profile = profile.answering(.worse, session: "\(index)", phase: 3, isConclusive: true)
         }
         XCTAssertEqual(profile.allowedStage, 0)
     }
@@ -228,6 +228,30 @@ final class PlanFollowsThePersonTests: XCTestCase {
         XCTAssertNil(viewModel.sessionAwaitingRecovery)
         log(2, daysAgo: 0, in: viewModel)
         XCTAssertNil(viewModel.sessionAwaitingRecovery, "Too soon to tell")
+    }
+
+    func testWithEnergyLimitingIllnessAnEarlyGoodAnswerIsNotTrusted() throws {
+        let everyDay = Set(1...7)
+        let before = ReminderManager.weekdays
+        defer { ReminderManager.weekdays = before }
+
+        // Trained yesterday, and today is a training day: asked, not counted.
+        let viewModel = try makeProgram(HealthProfile(conditions: [.chronicFatigue]))
+        viewModel.updateTrainingWeekdays(everyDay)
+        log(1, daysAgo: 1, in: viewModel)
+        viewModel.answerRecovery(.good)
+        XCTAssertEqual(viewModel.healthProfile?.pacing?.goodInARow, 0)
+
+        // On a rest day it waits until the setback would have shown.
+        let resting = try makeProgram(HealthProfile(conditions: [.chronicFatigue]))
+        let tomorrow = Calendar.current.component(.weekday, from: .now) % 7 + 1
+        resting.updateTrainingWeekdays([tomorrow])
+        log(1, daysAgo: 1, in: resting)
+        XCTAssertNil(resting.sessionAwaitingRecovery)
+        log(2, daysAgo: 0, in: resting)
+        resting.refresh(now: Calendar.current.date(byAdding: .hour, value: 49, to: .now)!)
+        resting.answerRecovery(.good)
+        XCTAssertEqual(resting.healthProfile?.pacing?.goodInARow, 1)
     }
 
     func testOldWorkoutsAndUnansweredQuestionnairesAreNotAskedAbout() throws {

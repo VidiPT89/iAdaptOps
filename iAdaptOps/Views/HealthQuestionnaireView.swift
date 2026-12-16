@@ -107,6 +107,9 @@ struct HealthQuestionnaireForm: View {
     private var preview: some View {
         let rules = CarePlanGenerator.rules(for: profile)
         var notes: [String] = []
+        if profile.isEnergyLimited {
+            notes.append(t("health.previewEnergyLimited"))
+        }
         if rules.excludedPositions.contains(.standing), rules.excludedPositions.contains(.standingSupported) {
             notes.append(t("health.previewNoStanding"))
         }

@@ -30,6 +30,10 @@ extension Translations {
         "health.planPreview": [.pt: "O teu plano", .en: "Your plan"],
         "health.previewSeated": [.pt: "Sem exercícios no chão", .en: "No floor exercises"],
         "health.previewSupported": [.pt: "Equilíbrio sempre com apoio", .en: "Balance always with support"],
+        "health.previewEnergyLimited": [
+            .pt: "Fala primeiro com a equipa que te acompanha. Fica sempre abaixo do teu limite e deixa dias de descanso entre treinos: a piora pode chegar um ou dois dias depois do esforço.",
+            .en: "Talk to your care team first. Always stay below your limit and leave rest days between workouts: a setback can come a day or two after the effort."
+        ],
         "health.previewNoStanding": [.pt: "Sobretudo sentado ou deitado", .en: "Mostly seated or lying down"],
         "health.todayTitle": [.pt: "Personaliza o teu plano", .en: "Personalize your plan"],
         "health.todayBody": [

@@ -344,9 +344,18 @@ final class ProgramViewModel {
         guard !variant.isFixed, let healthProfile, let last = sessions.first,
               !calendar.isDate(last.date, inSameDayAs: today), last.date < today,
               today.timeIntervalSince(last.date) < 7 * 86_400,
-              healthProfile.pacing?.answeredSession != last.uuid
+              healthProfile.pacing?.answeredSession != last.uuid,
+              // Worth waiting for the delayed effect, unless the next workout
+              // is due before it can show.
+              !healthProfile.isEnergyLimited || hasSettled(last) || !isRestDayToday
         else { return nil }
         return last
+    }
+
+    /// With these illnesses the setback typically comes 12 to 48 hours after
+    /// the effort (NICE guideline NG206).
+    private func hasSettled(_ session: CompletedSession) -> Bool {
+        today.timeIntervalSince(session.date) >= 48 * 3600
     }
 
     func answerRecovery(_ answer: RecoveryAnswer) {
@@ -355,7 +364,10 @@ final class ProgramViewModel {
             answer,
             session: session.uuid,
             phase: currentPhase,
-            hadDiscomfort: (session.discomfort ?? 0) >= Self.strongDiscomfort
+            // A good answer given too soon proves nothing yet, so like one
+            // after strong discomfort it does not count towards a step up.
+            isConclusive: (session.discomfort ?? 0) < Self.strongDiscomfort
+                && (!healthProfile.isEnergyLimited || hasSettled(session))
         ))
     }
 

@@ -42,13 +42,14 @@ extension HealthProfile {
     }
 
     /// Takes in one answer. `phase` is the phase the calendar is in and
-    /// `hadDiscomfort` whether that workout ended with strong discomfort.
-    func answering(_ answer: RecoveryAnswer, session: String, phase: Int, hadDiscomfort: Bool) -> HealthProfile {
+    /// `isConclusive` whether a good answer can be trusted: not after strong
+    /// discomfort, nor before a delayed setback would have shown.
+    func answering(_ answer: RecoveryAnswer, session: String, phase: Int, isConclusive: Bool) -> HealthProfile {
         var copy = self
         var pacing = self.pacing ?? PlanPacing()
         pacing.answeredSession = session
         switch answer {
-        case .good where !hadDiscomfort:
+        case .good where isConclusive:
             pacing.goodInARow = min(pacing.goodInARow + 1, PlanPacing.goodNeeded)
         case .good, .tired:
             pacing.goodInARow = 0

@@ -141,7 +141,7 @@ The plan has four phases, each a little longer than the last. From the day after
 - **More tired:** nothing goes up.
 - **Fine, three times in a row:** if the plan is below the phase of the week, the app offers one step up. Declining is just as good an answer.
 
-With ME/CFS, long COVID or POTS the plan starts in the first phase and stays there until the person accepts a step. The pace is stored with the questionnaire, where only the owner can read it. These rules are general and conservative, and do not replace a physiotherapist's assessment.
+With ME/CFS, long COVID or POTS the plan starts in the first phase and stays there until the person accepts a step. Because the setback typically comes 12 to 48 hours after the effort ([NICE NG206](https://www.nice.org.uk/guidance/ng206/chapter/Recommendations)), a good answer before 48 hours does not count towards one, and the questionnaire asks them to talk to their care team first. The pace is stored with the questionnaire, where only the owner can read it. These rules are general and conservative, and do not replace a physiotherapist's assessment.
 
 ### Fixed plans
 
@@ -154,7 +154,7 @@ xcodebuild -project iAdaptOps.xcodeproj -scheme iAdaptOps \
   -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
 
-149 tests cover the care plan generator and every questionnaire rule, the adaptive pace, cycles, pauses and reminders, the programme data and Ana's plan, the session builder, the animation poses, the translations, the view models, the sign-in form, the admin role and the cloud sync merge rules.
+150 tests cover the care plan generator and every questionnaire rule, the adaptive pace, cycles, pauses and reminders, the programme data and Ana's plan, the session builder, the animation poses, the translations, the view models, the sign-in form, the admin role and the cloud sync merge rules.
 
 The Firestore security rules have their own tests against the local emulator (needs Java):
 
