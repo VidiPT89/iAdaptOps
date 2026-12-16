@@ -123,7 +123,7 @@ final class CarePlanGeneratorTests: XCTestCase {
     }
 
     func testFatigueConditionsStaySeatedOrLyingDown() {
-        for condition in [ChronicCondition.chronicFatigue, .pots] {
+        for condition in [ChronicCondition.chronicFatigue, .longCovid, .pots] {
             let plan = everyExercise(HealthProfile(conditions: [condition], activity: .regular))
             XCTAssertTrue(plan.allSatisfy {
                 ![ExerciseCareInfo.Position.standing, .standingSupported].contains(info($0).position)

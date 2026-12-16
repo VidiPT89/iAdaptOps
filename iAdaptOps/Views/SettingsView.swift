@@ -16,7 +16,6 @@ struct SettingsView: View {
     @State private var reminderTime: Date
     @State private var startDate: Date
     @State private var remindersDenied = false
-    @State private var reminderWeekdays = ReminderManager.weekdays
     @State private var showsSafety = false
     @State private var showsHistory = false
     @State private var showsQuestionnaire = false
@@ -55,6 +54,9 @@ struct SettingsView: View {
             .background(theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
+        #if DEBUG
+        .onAppear { if DebugLaunch.showsHistory { showsHistory = true } }
+        #endif
         .sheet(isPresented: $showsSafety) { SafetySheet() }
         .sheet(isPresented: $showsHistory) { HistoryView(viewModel: viewModel) }
         .sheet(isPresented: $showsQuestionnaire) { HealthQuestionnaireSheet(viewModel: viewModel) }
@@ -96,6 +98,7 @@ struct SettingsView: View {
                             }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
             }
         }
@@ -131,6 +134,7 @@ struct SettingsView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
             }
         }
@@ -213,48 +217,11 @@ struct SettingsView: View {
                     .foregroundStyle(theme.text)
                     .tint(theme.accent)
 
-                    weekdayPicker
-
                     Text(t("settings.reminderDays"))
                         .font(.caption)
                         .foregroundStyle(theme.textFaint)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            }
-        }
-    }
-
-    private var weekdayPicker: some View {
-        HStack(spacing: 5) {
-            ForEach(ReminderManager.weekOrder, id: \.self) { weekday in
-                let isOn = reminderWeekdays.contains(weekday)
-                Button {
-                    // At least one day has to stay selected.
-                    guard !(isOn && reminderWeekdays.count == 1) else { return }
-                    Haptics.selection()
-                    withAnimation(theme.snappyAnimation) {
-                        if isOn { reminderWeekdays.remove(weekday) } else { reminderWeekdays.insert(weekday) }
-                    }
-                    ReminderManager.weekdays = reminderWeekdays
-                    Task { await viewModel.updateReminder(enabled: true, time: reminderTime) }
-                } label: {
-                    Text(t(ReminderManager.weekdayKey(weekday)))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isOn ? theme.onAccent : theme.textDim)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background {
-                            if isOn {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(theme.accentGradient)
-                            } else {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(theme.panel2)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn ? [.isSelected] : [])
             }
         }
     }
@@ -298,8 +265,30 @@ struct SettingsView: View {
                 .foregroundStyle(theme.text)
                 .tint(theme.accent)
 
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(t("training.days"))
+                        .font(.subheadline)
+                        .foregroundStyle(theme.text)
+                    WeekdayPicker(selection: Binding(
+                        get: { viewModel.trainingWeekdays },
+                        set: { viewModel.updateTrainingWeekdays($0) }
+                    ))
+                    Text(t("training.hint"))
+                        .font(.caption)
+                        .foregroundStyle(theme.textFaint)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 4)
+
                 if !viewModel.variant.isFixed {
                     actionRow("health.edit", icon: "list.clipboard.fill") { showsQuestionnaire = true }
+                }
+                actionRow(
+                    viewModel.isPaused ? "pause.resume" : "pause.action",
+                    icon: viewModel.isPaused ? "play.fill" : "pause.fill"
+                ) {
+                    Haptics.selection()
+                    if viewModel.isPaused { viewModel.resumeProgram() } else { viewModel.pauseProgram() }
                 }
                 actionRow("settings.history", icon: "clock.arrow.circlepath") { showsHistory = true }
                 actionRow("settings.safety", icon: "heart.text.square.fill") { showsSafety = true }

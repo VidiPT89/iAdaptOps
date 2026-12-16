@@ -59,6 +59,13 @@ final class SessionPlayerViewModel {
         steps.indices.filter { steps[$0].isWork }
     }
 
+    /// Stopping early still counts once the main block has been reached and
+    /// one exercise of it is done: for some people that is a whole workout.
+    var canSaveEarly: Bool {
+        guard let firstMain = steps.firstIndex(where: { $0.block == .workout && $0.isWork }) else { return false }
+        return index > firstMain
+    }
+
     // MARK: - Lifecycle
 
     func start() {
@@ -232,6 +239,11 @@ final class SessionPlayerViewModel {
         index = min(target ?? 0, steps.count - 1)
         if isPaused { togglePause() }
         beginStep()
+    }
+
+    /// Ends the workout here and keeps what was done.
+    func finishEarly() {
+        finish()
     }
 
     private func finish(at date: Date = Date()) {

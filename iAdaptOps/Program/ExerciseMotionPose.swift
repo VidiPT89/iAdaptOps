@@ -26,10 +26,6 @@ struct StickPose: Equatable {
     /// Direction hints drawn as small arrows next to the figure.
     var arrows: [MotionArrow] = []
 
-    var joints: [CGPoint] {
-        [head, neck, hip, elbowL, handL, elbowR, handR, kneeL, footL, kneeR, footR]
-    }
-
     /// Mirrors the figure across the vertical centre line, which is how the
     /// alternating exercises show that the working side has changed.
     func mirrored() -> StickPose {

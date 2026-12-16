@@ -7,9 +7,12 @@ struct SessionPlayerView: View {
     let onViewProgram: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var player: SessionPlayerViewModel
     @State private var showsExitConfirmation = false
     @State private var showsRestCard = false
+    /// The workout just logged, so the check-in can be added to it.
+    @State private var savedID: String?
 
     let theme = Theme.shared
 
@@ -28,18 +31,13 @@ struct SessionPlayerView: View {
                 SessionCompleteView(
                     day: day,
                     durationSeconds: player.completedDurationSeconds,
-                    daysDone: viewModel.completedCount + (viewModel.isCompleted(day) ? 0 : 1),
+                    daysDone: viewModel.completedCount,
                     lowEnergy: player.lowEnergy,
                     offersProgramLink: onViewProgram != nil
                 ) { energy, discomfort, note, showProgram in
-                    viewModel.complete(
-                        day: day,
-                        durationSeconds: player.completedDurationSeconds,
-                        lowEnergy: player.lowEnergy,
-                        energy: energy,
-                        discomfort: discomfort,
-                        note: note
-                    )
+                    if let savedID, energy != nil || discomfort != nil || note != nil {
+                        viewModel.updateCheckIn(savedID, energy: energy, discomfort: discomfort, note: note)
+                    }
                     dismiss()
                     if showProgram { onViewProgram?() }
                 }
@@ -58,19 +56,41 @@ struct SessionPlayerView: View {
             UIApplication.shared.isIdleTimerDisabled = true
             player.start()
         }
+        // Nobody can follow a session they cannot see or hear, and left running
+        // it would reach the end on its own and be logged as done.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { player.pauseIfRunning() }
+        }
+        // The screen stays on only while there is something to follow.
+        .onChange(of: player.isPaused || player.isFinished) { _, isIdle in
+            UIApplication.shared.isIdleTimerDisabled = !isIdle
+        }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             player.stop()
         }
+        // Logged the moment it ends, not when the check-in is confirmed, so
+        // closing the app on that screen loses nothing.
+        .onChange(of: player.isFinished) { _, isFinished in
+            guard isFinished, savedID == nil else { return }
+            savedID = viewModel.complete(
+                day: day,
+                durationSeconds: player.completedDurationSeconds,
+                lowEnergy: player.lowEnergy
+            )
+        }
         .sheet(isPresented: $showsRestCard) { stopAndRestSheet }
         .alert(t("session.exitTitle"), isPresented: $showsExitConfirmation) {
             Button(t("action.cancel"), role: .cancel) {}
-            Button(t("session.exitConfirm"), role: .destructive) {
+            if player.canSaveEarly {
+                Button(t("session.saveEarly")) { player.finishEarly() }
+            }
+            Button(t(player.canSaveEarly ? "session.discard" : "session.exitConfirm"), role: .destructive) {
                 player.stop()
                 dismiss()
             }
         } message: {
-            Text(t("session.exitBody"))
+            Text(t(player.canSaveEarly ? "session.exitBodySave" : "session.exitBody"))
         }
     }
 
@@ -141,6 +161,7 @@ struct SessionPlayerView: View {
                     .background(Circle().fill(theme.panel2))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(t("action.close"))
 
             Spacer()
 
@@ -368,12 +389,19 @@ struct SessionPlayerView: View {
                     }
                 }
 
+                if player.canSaveEarly {
+                    OutlineButton(titleKey: "session.saveEarly", icon: "checkmark") {
+                        showsRestCard = false
+                        player.finishEarly()
+                    }
+                }
+
                 Button(role: .destructive) {
                     showsRestCard = false
                     player.stop()
                     dismiss()
                 } label: {
-                    Text(t("session.exitConfirm"))
+                    Text(t(player.canSaveEarly ? "session.discard" : "session.exitConfirm"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(theme.danger)
                         .frame(maxWidth: .infinity)

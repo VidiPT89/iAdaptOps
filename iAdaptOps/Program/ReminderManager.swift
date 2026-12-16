@@ -12,8 +12,9 @@ enum ReminderManager {
     /// Monday to Thursday, the training days.
     static let defaultWeekdays: Set<Int> = [2, 3, 4, 5]
 
-    private static let identifierPrefix = "iadaptops.reminder."
     private static let weekdaysKey = "reminderWeekdays"
+    /// Goes up with every change, so an older set still being added stops.
+    private static var generation = 0
 
     /// The days the user wants to be reminded on. Never empty.
     static var weekdays: Set<Int> {
@@ -42,38 +43,35 @@ enum ReminderManager {
         }
     }
 
+    /// Reminders are the only notifications the app has, so this clears
+    /// everything, including the weekly ones version 1.0 left behind.
     static func cancelAll() {
-        let identifiers = (1...7).map { identifierPrefix + String($0) }
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+        generation += 1
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
 
-    /// Replaces any pending reminders. Returns false when the user has not
-    /// allowed notifications, so the caller can switch the setting back off.
-    @discardableResult
-    static func schedule(at time: Date, calendar: Calendar = .current) async -> Bool {
+    /// Replaces any pending reminders. Does nothing when notifications are
+    /// not allowed.
+    static func schedule(_ moments: [DateComponents]) async {
         cancelAll()
-        guard await requestAuthorization() else { return false }
+        let current = generation
+        guard await requestAuthorization() else { return }
 
-        let components = calendar.dateComponents([.hour, .minute], from: time)
         let content = UNMutableNotificationContent()
         content.title = t("reminder.title")
         content.body = t("reminder.body")
         content.sound = .default
 
         let center = UNUserNotificationCenter.current()
-        for weekday in weekdays.sorted() {
-            var trigger = DateComponents()
-            trigger.weekday = weekday
-            trigger.hour = components.hour
-            trigger.minute = components.minute
-
+        for (index, moment) in moments.enumerated() {
+            // A later change has already replaced this set.
+            guard current == generation else { return }
             let request = UNNotificationRequest(
-                identifier: identifierPrefix + String(weekday),
+                identifier: "iadaptops.reminder.\(current).\(index)",
                 content: content,
-                trigger: UNCalendarNotificationTrigger(dateMatching: trigger, repeats: true)
+                trigger: UNCalendarNotificationTrigger(dateMatching: moment, repeats: false)
             )
             try? await center.add(request)
         }
-        return true
     }
 }

@@ -9,6 +9,13 @@ import SwiftData
 final class ProgramViewModel {
     private(set) var state: ProgramState?
     private(set) var sessions: [CompletedSession] = []
+    private(set) var cycle = ProgramCycle()
+    /// The days to train on. Kept on the device, like the reminders that ring
+    /// on them; mirrored here so the screens follow a change.
+    private(set) var trainingWeekdays = ReminderManager.weekdays
+    /// The day the screens are showing. Kept here, not read from the clock by
+    /// each view, so an app left open overnight moves on to the new day.
+    private(set) var today = Date()
 
     private(set) var context: ModelContext?
     /// Nil for a local-only session (tests, or a debug build without Firebase).
@@ -25,7 +32,8 @@ final class ProgramViewModel {
     @ObservationIgnored private var planCache: (key: String, days: [ProgramDay])?
     private let calendar = Calendar.current
 
-    /// Reset every calendar day, so "low-energy" never silently carries over.
+    /// Reset every calendar day, so "low-energy" never silently carries over:
+    /// here at launch, and in `refresh` when the app was left open.
     var lowEnergyToday: Bool {
         didSet { Self.persist(lowEnergyToday, key: Self.lowEnergyKey) }
     }
@@ -84,9 +92,11 @@ final class ProgramViewModel {
     /// Every day of this account's plan. Generated plans are cheap but read
     /// often, so they are kept until the answers or the plan change.
     var planDays: [ProgramDay] {
-        let key = variant.rawValue + "|" + (healthJSON ?? "")
+        // With everything done, this is already the plan the next cycle will use.
+        let number = cycle.number + (cycle.isComplete ? 1 : 0)
+        let key = "\(variant.rawValue)|\(number)|\(healthJSON ?? "")"
         if let cache = planCache, cache.key == key { return cache.days }
-        let days = variant.days(profile: healthProfile)
+        let days = variant.days(profile: healthProfile, cycle: number)
         planCache = (key, days)
         return days
     }
@@ -103,6 +113,13 @@ final class ProgramViewModel {
     /// Completed days keep counting, since progress is stored by day number.
     func updateHealthProfile(_ profile: HealthProfile) {
         guard let state, let context else { return }
+        var profile = profile
+        // A pace agreed before one of these illnesses was ticked no longer
+        // holds: start again from the gentlest.
+        if profile.isEnergyLimited, healthProfile?.isEnergyLimited == false {
+            profile.pacing?.stage = nil
+            profile.pacing?.goodInARow = 0
+        }
         state.healthProfileJSON = profile.sanitized.encoded
         state.healthUpdatedAt = .now
         try? context.save()
@@ -110,13 +127,19 @@ final class ProgramViewModel {
         pushHealth()
     }
 
-    func refresh() {
+    func refresh(now: Date = .now) {
+        if !calendar.isDate(today, inSameDayAs: now) {
+            lowEnergyToday = false
+            seatedToday = false
+        }
+        today = now
         guard let context else { return }
         state = (try? context.fetch(FetchDescriptor<ProgramState>()))?.first
         // Sorted here rather than with a SortDescriptor, whose key path is not
         // Sendable and would not compile in the Swift 6 language mode.
         let all = (try? context.fetch(FetchDescriptor<CompletedSession>())) ?? []
         sessions = all.sorted { $0.date > $1.date }
+        cycle = ProgramCycle.current(of: all.map { ($0.dayIndex, $0.date) })
         WidgetBridge.update(from: self)
     }
 
@@ -158,23 +181,32 @@ final class ProgramViewModel {
     /// the preference is stored as off.
     @discardableResult
     func updateReminder(enabled: Bool, time: Date) async -> Bool {
-        let granted = enabled ? await ReminderManager.schedule(at: time) : true
-        if !enabled { ReminderManager.cancelAll() }
+        let granted = enabled ? await ReminderManager.requestAuthorization() : true
         guard let state, let context else { return granted }
         state.reminderEnabled = enabled && granted
         state.reminderTime = time
         state.updatedAt = .now
         try? context.save()
+        scheduleReminders()
         pushState()
         return granted
     }
 
-    /// Reminders are scheduled on the device, so they are set up again after
-    /// signing in on a new phone, and after a language change, since their
+    /// Sets the device's reminders to match the plan as it stands: none when
+    /// they are off, on hold or with everything done, and none for a day
+    /// before the start or already trained on. Called whenever any of that
+    /// changes, when the app opens, and after a language change, since their
     /// text is fixed when scheduled.
-    func rescheduleReminderIfNeeded() {
-        guard let state, state.reminderEnabled, let time = state.reminderTime else { return }
-        Task { await ReminderManager.schedule(at: time) }
+    func scheduleReminders() {
+        guard let state, state.reminderEnabled, !isPaused, !isProgramComplete, let time = state.reminderTime else {
+            ReminderManager.cancelAll()
+            return
+        }
+        let moments = TrainingWeek.reminders(
+            at: time, weekdays: trainingWeekdays, from: state.startDate,
+            hasTrainedToday: hasTrainedToday, now: .now, calendar: calendar
+        )
+        Task { await ReminderManager.schedule(moments) }
     }
 
     func updateStartDate(_ date: Date) {
@@ -183,18 +215,22 @@ final class ProgramViewModel {
         state.updatedAt = .now
         try? context.save()
         refresh()
+        scheduleReminders()
         pushState()
     }
 
     // MARK: - Progress
 
-    var completedDayIndices: Set<Int> { Set(sessions.map(\.dayIndex)) }
+    var completedDayIndices: Set<Int> { cycle.completedDays }
+
+    /// Days done in any cycle: an achievement, once earned, stays earned.
+    var everCompletedDayIndices: Set<Int> { Set(sessions.map(\.dayIndex)) }
 
     var completedCount: Int { completedDayIndices.count }
 
     var progress: Double { Double(completedCount) / Double(ProgramData.totalDays) }
 
-    var isProgramComplete: Bool { completedCount >= ProgramData.totalDays }
+    var isProgramComplete: Bool { cycle.isComplete }
 
     /// The first day still to be done. Missing a day never blocks the program:
     /// the next available workout is simply the first unfinished one.
@@ -214,7 +250,7 @@ final class ProgramViewModel {
 
     /// Done, but only ever in low-energy mode: the calendar marks it with a leaf.
     func isCompletedOnlyOnLowEnergy(_ day: ProgramDay) -> Bool {
-        let runs = sessions.filter { $0.dayIndex == day.index }
+        let runs = sessions.filter { $0.dayIndex == day.index && $0.date >= cycle.startedAt ?? .distantPast }
         return !runs.isEmpty && runs.allSatisfy(\.lowEnergy)
     }
 
@@ -239,35 +275,121 @@ final class ProgramViewModel {
     /// Whole days left before the chosen start date; zero once it has come.
     var daysUntilStart: Int {
         guard let start = state?.startDate else { return 0 }
-        let today = calendar.startOfDay(for: Date())
-        let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: start)).day ?? 0
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: today), to: calendar.startOfDay(for: start)).day ?? 0
         return max(0, days)
     }
 
     /// One workout a day is the plan; after that Today suggests resting.
     var hasTrainedToday: Bool {
-        sessions.contains { calendar.isDateInToday($0.date) }
+        sessions.contains { calendar.isDate($0.date, inSameDayAs: today) }
     }
 
-    /// Friday, Saturday and Sunday are rest days.
-    var isRestDayToday: Bool {
-        let weekday = calendar.component(.weekday, from: Date())
-        return weekday == 6 || weekday == 7 || weekday == 1
-    }
+    var isRestDayToday: Bool { daysUntilNextTrainingDay > 0 }
 
-    /// Days until the next Monday to Thursday slot, for the rest-day card.
+    /// Days until the next training day, for the rest-day card.
     var daysUntilNextTrainingDay: Int {
-        let weekday = calendar.component(.weekday, from: Date())
-        switch weekday {
-        case 6: return 3   // Friday
-        case 7: return 2   // Saturday
-        case 1: return 1   // Sunday
-        default: return 0
+        TrainingWeek.daysUntilNext(from: today, weekdays: trainingWeekdays, calendar: calendar)
+    }
+
+    func updateTrainingWeekdays(_ weekdays: Set<Int>) {
+        ReminderManager.weekdays = weekdays
+        trainingWeekdays = ReminderManager.weekdays
+        scheduleReminders()
+        WidgetBridge.update(from: self)
+    }
+
+    /// The plan is written for Monday to Thursday; on any other days, its own
+    /// weekday names would be wrong.
+    var followsDefaultWeek: Bool { trainingWeekdays == ReminderManager.defaultWeekdays }
+
+    func dayLabel(_ day: ProgramDay) -> String {
+        followsDefaultWeek ? t(day.weekdayKey) : t("day.n", day.index)
+    }
+
+    // MARK: - Pausing
+
+    var isPaused: Bool { state?.pausedSince != nil }
+
+    /// Puts the plan on hold: no reminders and no workout waiting.
+    func pauseProgram() {
+        guard let state, let context, !isPaused else { return }
+        state.pausedSince = .now
+        try? context.save()
+        refresh()
+        scheduleReminders()
+    }
+
+    /// Takes the plan up again where it was, one step gentler.
+    func resumeProgram() {
+        guard let state, let context, isPaused else { return }
+        state.pausedSince = nil
+        try? context.save()
+        refresh()
+        scheduleReminders()
+        if !variant.isFixed, let healthProfile {
+            updateHealthProfile(healthProfile.easedBack(phase: currentPhase))
         }
+    }
+
+    // MARK: - Pace
+
+    /// The phase the calendar is in, before the person's own pace holds it back.
+    private var currentPhase: Int {
+        CarePlanGenerator.phase(forWeek: nextDay?.week ?? ProgramData.totalWeeks)
+    }
+
+    /// The last workout, when it is time to ask how the body took it: from the
+    /// next day on, for a week, and only in plans that can adapt.
+    var sessionAwaitingRecovery: CompletedSession? {
+        guard !variant.isFixed, let healthProfile, let last = sessions.first,
+              !calendar.isDate(last.date, inSameDayAs: today), last.date < today,
+              today.timeIntervalSince(last.date) < 7 * 86_400,
+              healthProfile.pacing?.answeredSession != last.uuid
+        else { return nil }
+        return last
+    }
+
+    func answerRecovery(_ answer: RecoveryAnswer) {
+        guard let healthProfile, let session = sessionAwaitingRecovery else { return }
+        updateHealthProfile(healthProfile.answering(
+            answer,
+            session: session.uuid,
+            phase: currentPhase,
+            hadDiscomfort: (session.discomfort ?? 0) >= Self.strongDiscomfort
+        ))
+    }
+
+    static let strongDiscomfort = 7
+
+    var offersStepUp: Bool {
+        !variant.isFixed && !isProgramComplete && healthProfile?.canStepUp(phase: currentPhase) == true
+    }
+
+    func answerStepUp(_ accepted: Bool) {
+        guard let healthProfile else { return }
+        updateHealthProfile(healthProfile.steppingUp(accepted))
+    }
+
+    /// The plan is being held at a gentler pace than the calendar would use.
+    var isPaceHeldBack: Bool {
+        guard !variant.isFixed, let healthProfile else { return false }
+        return healthProfile.allowedStage < currentPhase
+    }
+
+    // MARK: - Asking for a review
+
+    /// After the first full week or halfway through, and never after a
+    /// workout that went badly.
+    var isGoodMomentForReview: Bool {
+        guard [ProgramData.daysPerWeek, ProgramData.totalDays / 2].contains(completedCount),
+              let last = sessions.first, calendar.isDateInToday(last.date) else { return false }
+        return (last.discomfort ?? 0) <= 3 && (last.energy ?? 3) >= 3
     }
 
     // MARK: - Mutations
 
+    /// Logs a workout and returns its id, so the check-in can be added later.
+    @discardableResult
     func complete(
         day: ProgramDay,
         durationSeconds: Int,
@@ -275,8 +397,8 @@ final class ProgramViewModel {
         energy: Int? = nil,
         discomfort: Int? = nil,
         note: String? = nil
-    ) {
-        guard let context else { return }
+    ) -> String? {
+        guard let context else { return nil }
         let session = CompletedSession(
             dayIndex: day.index,
             durationSeconds: durationSeconds,
@@ -290,9 +412,25 @@ final class ProgramViewModel {
         lowEnergyToday = false
         seatedToday = false
         refresh()
+        scheduleReminders()
         push(session)
         let end = session.date
         Task { await HealthWorkouts.save(end: end, durationSeconds: durationSeconds) }
+        return session.uuid
+    }
+
+    /// Adds or corrects how the person felt in a workout already logged.
+    func updateCheckIn(_ id: String, energy: Int?, discomfort: Int?, note: String?) {
+        guard let context, let session = sessions.first(where: { $0.uuid == id }),
+              (session.energy, session.discomfort, session.note) != (energy, discomfort, note) else { return }
+        session.energy = energy
+        session.discomfort = discomfort
+        session.note = note
+        // Until the cloud confirms it, this device has the newer version.
+        session.isSynced = false
+        try? context.save()
+        refresh()
+        push(session)
     }
 
     func delete(_ session: CompletedSession) {
@@ -301,6 +439,7 @@ final class ProgramViewModel {
         context.delete(session)
         try? context.save()
         refresh()
+        scheduleReminders()
         removeRemoteSessions([id])
     }
 
@@ -311,11 +450,13 @@ final class ProgramViewModel {
             context.delete(session)
         }
         state?.startDate = ProgramState.nextMonday()
+        state?.pausedSince = nil
         state?.updatedAt = .now
         try? context.save()
         lowEnergyToday = false
         seatedToday = false
         refresh()
+        scheduleReminders()
         removeRemoteSessions(ids)
         pushState()
     }
@@ -364,10 +505,10 @@ enum Achievement: String, CaseIterable, Identifiable {
 
     @MainActor
     func isUnlocked(in viewModel: ProgramViewModel) -> Bool {
-        let done = viewModel.completedDayIndices
+        let done = viewModel.everCompletedDayIndices
         switch self {
         case .firstWorkout: return !done.isEmpty
-        case .firstWeek: return viewModel.isWeekComplete(1)
+        case .firstWeek: return done.isSuperset(of: 1...ProgramData.daysPerWeek)
         case .halfway: return done.contains(14)
         case .firstLoad: return done.contains(13)
         case .finalChallenge: return done.contains(28)

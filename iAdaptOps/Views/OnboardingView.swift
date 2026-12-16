@@ -106,7 +106,7 @@ struct OnboardingView: View {
             HStack(spacing: 10) {
                 highlight("28", t("onboarding.workouts"))
                 highlight("10–20", "min")
-                highlight("4", t("weekday.mon") + "–" + t("weekday.thu"))
+                highlight("4", t("onboarding.daysAWeek"))
             }
             .padding(.top, 6)
         }
@@ -166,6 +166,17 @@ struct OnboardingView: View {
                 )
                 .datePickerStyle(.compact)
                 .tint(theme.accent)
+
+                Divider().overlay(theme.accent.opacity(0.12))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(t("training.days"))
+                        .font(.subheadline.weight(.medium))
+                    WeekdayPicker(selection: Binding(
+                        get: { viewModel.trainingWeekdays },
+                        set: { viewModel.updateTrainingWeekdays($0) }
+                    ))
+                }
 
                 Divider().overlay(theme.accent.opacity(0.12))
 

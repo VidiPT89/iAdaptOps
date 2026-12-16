@@ -82,6 +82,7 @@ struct TodayWidgetView: View {
         case .complete: return text("complete")
         case .startsIn(let days): return days == 1 ? text("startsTomorrow") : text("startsIn", days)
         case .doneToday: return text("doneToday")
+        case .paused: return text("paused")
         case .restDay: return text("restDay")
         case .workout: return text("workout")
         }
@@ -93,6 +94,7 @@ struct TodayWidgetView: View {
         case .complete: return "trophy.fill"
         case .startsIn: return "calendar.badge.clock"
         case .doneToday: return "checkmark.seal.fill"
+        case .paused: return "pause.circle.fill"
         case .restDay: return "moon.stars.fill"
         case .workout: return "flame.fill"
         }

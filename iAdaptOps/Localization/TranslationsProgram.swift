@@ -121,7 +121,7 @@ extension Translations {
 
         // MARK: Check-in
         "checkin.title": [.pt: "Como te sentes?", .en: "How do you feel?"],
-        "checkin.optional": [.pt: "Opcional, guardado só na tua conta.", .en: "Optional, saved only to your account."],
+        "checkin.optional": [.pt: "Opcional. Fica na tua conta e o administrador da app também o pode ver.", .en: "Optional. Saved to your account, where the app's administrator can also see it."],
         "checkin.energy": [.pt: "Como está a tua energia?", .en: "How is your energy?"],
         "checkin.discomfort": [.pt: "Algum desconforto?", .en: "Any discomfort?"],
         "checkin.note": [.pt: "Nota", .en: "Note"],
@@ -141,6 +141,7 @@ extension Translations {
             .pt: "Ainda não há treinos registados. O primeiro aparece aqui assim que o concluíres.",
             .en: "No workouts logged yet. The first one shows up here as soon as you finish it."
         ],
+        "history.editCheckIn": [.pt: "Editar como te sentiste", .en: "Edit how you felt"],
         "history.deleteTitle": [.pt: "Apagar este treino?", .en: "Delete this workout?"],
         "history.deleteBody": [
             .pt: "Sai do histórico e do progresso. Não dá para desfazer.",

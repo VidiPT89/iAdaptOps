@@ -11,6 +11,9 @@ struct WidgetSnapshot: Codable, Equatable {
     var startDate: Date?
     var lastWorkoutDate: Date?
     var next: NextWorkout?
+    /// Optional, so a snapshot saved by version 1.0 still opens.
+    var trainingWeekdays: [Int]?
+    var isPaused: Bool?
 
     struct NextWorkout: Codable, Equatable {
         let dayIndex: Int
@@ -24,6 +27,7 @@ struct WidgetSnapshot: Codable, Equatable {
         case complete
         case startsIn(days: Int)
         case doneToday
+        case paused
         case restDay
         case workout
     }
@@ -37,8 +41,10 @@ struct WidgetSnapshot: Codable, Equatable {
         let daysToStart = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: startDate)).day ?? 0
         if daysToStart > 0 { return .startsIn(days: daysToStart) }
         if let lastWorkoutDate, calendar.isDate(lastWorkoutDate, inSameDayAs: date) { return .doneToday }
-        // Friday, Saturday and Sunday are rest days.
-        if [6, 7, 1].contains(calendar.component(.weekday, from: date)) { return .restDay }
+        if isPaused == true { return .paused }
+        // Monday to Thursday unless the person chose other days.
+        let weekdays = trainingWeekdays ?? [2, 3, 4, 5]
+        if !weekdays.contains(calendar.component(.weekday, from: date)) { return .restDay }
         return next == nil ? .complete : .workout
     }
 
@@ -74,6 +80,7 @@ enum WidgetText {
         case "workout": return isPortuguese ? "Treino de hoje" : "Today's workout"
         case "restDay": return isPortuguese ? "Dia de descanso" : "Rest day"
         case "doneToday": return isPortuguese ? "Feito hoje" : "Done today"
+        case "paused": return isPortuguese ? "Plano em pausa" : "Plan on hold"
         case "complete": return isPortuguese ? "Programa completo" : "Program complete"
         case "startsTomorrow": return isPortuguese ? "Começa amanhã" : "Starts tomorrow"
         case "startsIn": return isPortuguese ? "Começa em %d dias" : "Starts in %d days"

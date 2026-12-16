@@ -48,6 +48,9 @@ struct HealthProfile: Codable, Equatable {
     /// How much energy a typical day has, 1 (very little) to 5 (plenty).
     var energy: Int = 3
     var activity: ActivityLevel = .none
+    /// How the plan's pace has adapted so far. Not a question: it comes from
+    /// the recovery answers, and is missing in profiles from version 1.0.
+    var pacing: PlanPacing?
 
     static let empty = HealthProfile()
 
@@ -88,7 +91,8 @@ struct HealthProfile: Codable, Equatable {
     init(
         age: Int? = nil, weightKg: Double? = nil, heightCm: Double? = nil,
         conditions: Set<ChronicCondition> = [], otherConditions: String? = nil,
-        limitations: Set<PhysicalLimitation> = [], energy: Int = 3, activity: ActivityLevel = .none
+        limitations: Set<PhysicalLimitation> = [], energy: Int = 3, activity: ActivityLevel = .none,
+        pacing: PlanPacing? = nil
     ) {
         self.age = age
         self.weightKg = weightKg
@@ -98,5 +102,6 @@ struct HealthProfile: Codable, Equatable {
         self.limitations = limitations
         self.energy = energy
         self.activity = activity
+        self.pacing = pacing
     }
 }

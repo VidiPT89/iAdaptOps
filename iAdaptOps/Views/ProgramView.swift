@@ -84,6 +84,7 @@ struct ProgramView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     // MARK: - Phase and parameters
@@ -191,7 +192,7 @@ struct ProgramView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(t(day.weekdayKey))
+                        Text(viewModel.dayLabel(day))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(theme.accent)
                         if viewModel.isCompletedOnlyOnLowEnergy(day) {
@@ -233,10 +234,13 @@ struct SharePayload: Identifiable {
 }
 
 struct ShareSheet: UIViewControllerRepresentable {
-    let text: String
+    let items: [Any]
+
+    init(text: String) { items = [text] }
+    init(items: [Any]) { self.items = items }
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

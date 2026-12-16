@@ -6,7 +6,7 @@ import Foundation
 enum Translations {
     static let table: [String: [Lang: String]] = {
         var merged = core
-        for part in [program, exercises, cues, account, care, health] {
+        for part in [program, exercises, cues, account, care, health, pacing] {
             merged.merge(part) { current, _ in current }
         }
         return merged
@@ -63,6 +63,7 @@ enum Translations {
         "today.startsSoon": [.pt: "Quase a começar", .en: "Almost time"],
         "today.startsOn": [.pt: "O programa começa %@.", .en: "The program starts %@."],
         "today.startNow": [.pt: "Começar já hoje", .en: "Start today instead"],
+        "today.weekDone": [.pt: "Semana completa", .en: "Full week"],
         "today.weeksDone": [.pt: "Semanas completas", .en: "Full weeks"],
         "today.programComplete": [.pt: "Programa concluído!", .en: "Program complete!"],
         "today.programCompleteBody": [
@@ -130,8 +131,8 @@ enum Translations {
             .en: "Notifications are off for iAdaptOps. Turn them on in the iPhone Settings app."
         ],
         "settings.reminderDays": [
-            .pt: "Por defeito, nos dias de treino, de segunda a quinta.",
-            .en: "By default on training days, Monday to Thursday."
+            .pt: "Tocam nos dias de treino, que escolhes em Programa, e não tocam se já treinaste.",
+            .en: "They ring on your training days, which you choose under Program, and stay quiet if you have already trained."
         ],
         "settings.startDate": [.pt: "Data de início", .en: "Start date"],
         "settings.restart": [.pt: "Reiniciar programa", .en: "Restart program"],
@@ -153,6 +154,7 @@ enum Translations {
         "action.back": [.pt: "Voltar", .en: "Back"],
         "action.next": [.pt: "Seguinte", .en: "Next"],
         "action.understood": [.pt: "Percebi", .en: "Got it"],
+        "action.save": [.pt: "Guardar", .en: "Save"],
         "action.delete": [.pt: "Apagar", .en: "Delete"],
 
         // MARK: Onboarding
@@ -161,8 +163,8 @@ enum Translations {
             .en: "Welcome to iAdaptOps"
         ],
         "onboarding.welcomeBody": [
-            .pt: "28 sessões de cuidado, de segunda a quinta, pensadas para quem vive com uma doença crónica. Movimentos suaves, em casa, adaptados ao teu corpo e à tua energia.",
-            .en: "28 care sessions, Monday to Thursday, made for people living with a chronic condition. Gentle movement at home, adapted to your body and your energy."
+            .pt: "28 sessões de cuidado, quatro por semana, pensadas para quem vive com uma doença crónica. Movimentos suaves, em casa, adaptados ao teu corpo e à tua energia.",
+            .en: "28 care sessions, four a week, made for people living with a chronic condition. Gentle movement at home, adapted to your body and your energy."
         ],
         "onboarding.safetyTitle": [.pt: "Primeiro, a tua segurança", .en: "Your safety first"],
         "onboarding.clearance": [
@@ -176,10 +178,11 @@ enum Translations {
         ],
         "onboarding.startTitle": [.pt: "Quando começamos?", .en: "When do we start?"],
         "onboarding.startBody": [
-            .pt: "O programa corre de segunda a quinta. Escolhe a segunda-feira em que queres começar.",
-            .en: "The program runs Monday to Thursday. Pick the Monday you want to start on."
+            .pt: "São quatro treinos por semana. Escolhe quando começar e os dias que te dão mais jeito.",
+            .en: "There are four workouts a week. Pick when to start and the days that suit you best."
         ],
         "onboarding.reminderToggle": [.pt: "Lembrar-me de treinar", .en: "Remind me to train"],
+        "onboarding.daysAWeek": [.pt: "dias por semana", .en: "days a week"],
         "onboarding.workouts": [.pt: "treinos", .en: "workouts"],
         "onboarding.start": [.pt: "Começar", .en: "Get started"],
 

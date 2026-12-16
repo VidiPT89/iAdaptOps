@@ -60,12 +60,23 @@ enum CarePlanGenerator {
         if conditions.contains(.osteoporosis) {
             loads.formUnion([.spinalFlexion, .twist, .deepRange])
         }
-        if conditions.contains(.heartCondition) || conditions.contains(.respiratory) {
+        // Arms overhead, holding the head up on all fours and turning the
+        // spine all pull on a sore neck.
+        if limits.contains(.neckPain) {
+            loads.formUnion([.shoulder, .twist])
+            positions.insert(.allFours)
+        }
+        if conditions.contains(.heartCondition) || conditions.contains(.respiratory) || conditions.contains(.diabetes) {
             loads.insert(.isometric)
+        }
+        // After giving birth: no held efforts and no end-of-range positions
+        // while the tummy recovers and the joints are still looser.
+        if conditions.contains(.postpartum) {
+            loads.formUnion([.isometric, .deepRange])
         }
         // Standing for long, or standing up and down repeatedly, can bring
         // on fatigue crashes and dizziness: keep these plans seated or lying.
-        if conditions.contains(.chronicFatigue) || conditions.contains(.pots) {
+        if answers.isEnergyLimited {
             positions.formUnion([.standing, .standingSupported])
         } else if limits.contains(.cannotStandLong) {
             positions.insert(.standing)
@@ -73,6 +84,8 @@ enum CarePlanGenerator {
         let balanceRisk = limits.contains(.dizziness)
             || conditions.contains(.multipleSclerosis)
             || conditions.contains(.parkinsons)
+            // Numb feet and low blood sugar both make balance less certain.
+            || conditions.contains(.diabetes)
             || (answers.age ?? 0) >= 75
 
         return Rules(
@@ -92,17 +105,17 @@ enum CarePlanGenerator {
         case .regular: tier = 3
         }
         if profile.energy <= 2 { tier -= 1 }
-        if !conditions.isDisjoint(with: [.fibromyalgia, .lupus, .multipleSclerosis, .inflammatoryArthritis]) {
+        if !conditions.isDisjoint(with: [.fibromyalgia, .lupus, .multipleSclerosis, .inflammatoryArthritis, .behcet, .bowelDisease]) {
             tier -= 1
         }
-        if !conditions.isDisjoint(with: [.heartCondition, .respiratory, .cancer, .parkinsons]) {
+        if !conditions.isDisjoint(with: [.heartCondition, .respiratory, .cancer, .parkinsons, .diabetes, .postpartum]) {
             tier = min(tier, 2)
         }
         if let age = profile.age {
             if age >= 75 { tier = min(tier, 1) } else if age >= 65 { tier = min(tier, 2) }
         }
         // Energy-limiting illnesses always start at the gentlest pace.
-        if !conditions.isDisjoint(with: [.chronicFatigue, .longCovid, .pots]) {
+        if profile.isEnergyLimited {
             tier = 1
         }
         return min(max(tier, 1), 3)
@@ -119,7 +132,7 @@ enum CarePlanGenerator {
 
     private static let phaseKeys = ["phase.care.start", "phase.care.build", "phase.care.strength", "phase.care.consolidate"]
 
-    private static func phase(forWeek week: Int) -> Int {
+    static func phase(forWeek week: Int) -> Int {
         switch week {
         case 1...2: return 0
         case 3...4: return 1
@@ -128,8 +141,10 @@ enum CarePlanGenerator {
         }
     }
 
-    static func params(forWeek week: Int, tier: Int) -> WeekParams {
-        let phase = phase(forWeek: week)
+    /// `allowedStage` holds the pace back when the person needs it, whatever
+    /// week the calendar is in.
+    static func params(forWeek week: Int, tier: Int, allowedStage: Int = PlanPacing.lastStage) -> WeekParams {
+        let phase = min(phase(forWeek: week), allowedStage)
         let step = pacing[tier]![phase]
         return WeekParams(work: step.work, rest: step.rest, rounds: step.rounds, phaseKey: phaseKeys[phase])
     }
@@ -151,19 +166,20 @@ enum CarePlanGenerator {
         .seatedMarch, .seatedKneeExtension, .shoulderRolls, .diaphragmaticBreathing
     ]
 
-    static func days(for profile: HealthProfile) -> [ProgramDay] {
+    /// Later cycles keep the same rules but pick a different mix of exercises.
+    static func days(for profile: HealthProfile, cycle: Int = 1) -> [ProgramDay] {
         let rules = rules(for: profile)
         return (1...ProgramData.totalDays).map { index in
-            day(index, rules: rules)
+            day(index, rules: rules, allowedStage: profile.allowedStage, cycle: cycle)
         }
     }
 
-    private static func day(_ index: Int, rules: Rules) -> ProgramDay {
+    private static func day(_ index: Int, rules: Rules, allowedStage: Int, cycle: Int) -> ProgramDay {
         let week = (index - 1) / ProgramData.daysPerWeek + 1
         let weekday = (index - 1) % ProgramData.daysPerWeek
         let theme = themes[weekday]
-        let params = params(forWeek: week, tier: rules.tier)
-        let targetLevel = min(phase(forWeek: week) == 0 ? 1 : phase(forWeek: week), rules.tier)
+        let params = params(forWeek: week, tier: rules.tier, allowedStage: allowedStage)
+        let targetLevel = min(max(1, min(phase(forWeek: week), allowedStage)), rules.tier)
 
         let warmup = warmup(rules: rules)
         let warmupIDs = warmup.map(\.ref.exercise)
@@ -172,7 +188,7 @@ enum CarePlanGenerator {
             let pick = bestExercise(
                 for: focus, rules: rules, targetLevel: targetLevel,
                 excluding: chosen, avoiding: warmupIDs,
-                rotation: week * 3 + slot + weekday * 7
+                rotation: week * 3 + slot + weekday * 7 + (cycle - 1) * 5
             )
             chosen.append(pick)
         }

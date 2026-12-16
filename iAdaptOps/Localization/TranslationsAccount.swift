@@ -26,7 +26,6 @@ extension Translations {
         "auth.or": [.pt: "ou", .en: "or"],
         "auth.continueApple": [.pt: "Continuar com a Apple", .en: "Continue with Apple"],
         "auth.continueGoogle": [.pt: "Continuar com Google", .en: "Continue with Google"],
-        "auth.continueMicrosoft": [.pt: "Continuar com Microsoft", .en: "Continue with Microsoft"],
         "auth.privacyNote": [
             .pt: "Guardamos só o necessário para a tua conta e o teu progresso. Sem anúncios, sem rastreio.",
             .en: "We only keep what your account and progress need. No ads, no tracking."
@@ -44,7 +43,6 @@ extension Translations {
         "auth.provider.email": [.pt: "Entrada com email", .en: "Signed in with email"],
         "auth.provider.google": [.pt: "Entrada com Google", .en: "Signed in with Google"],
         "auth.provider.apple": [.pt: "Entrada com Apple", .en: "Signed in with Apple"],
-        "auth.provider.microsoft": [.pt: "Entrada com Microsoft", .en: "Signed in with Microsoft"],
 
         // MARK: Account in Settings
         "settings.account": [.pt: "Conta", .en: "Account"],

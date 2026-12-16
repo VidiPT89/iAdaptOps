@@ -73,15 +73,6 @@ enum ExerciseMotionKind: String, CaseIterable {
         }
     }
 
-    /// Isometric holds get a slow halo that expands and contracts, standing in
-    /// for the breath the instructions ask for.
-    var hasBreathingGlow: Bool {
-        switch self {
-        case .wallSit, .childsPose, .breathing: return true
-        default: return false
-        }
-    }
-
     var defaultCycleDuration: Double {
         switch self {
         case .pulseSquat: return 0.6

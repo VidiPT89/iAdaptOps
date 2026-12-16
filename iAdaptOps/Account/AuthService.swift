@@ -26,7 +26,6 @@ struct AccountUser: Equatable {
     var providerLabelKey: String {
         if providerIDs.contains("apple.com") { return "auth.provider.apple" }
         if providerIDs.contains("google.com") { return "auth.provider.google" }
-        if providerIDs.contains("microsoft.com") { return "auth.provider.microsoft" }
         return "auth.provider.email"
     }
 
@@ -46,7 +45,7 @@ extension AccountUser {
     }
 }
 
-/// Owns the Firebase session: email and password, Google, Microsoft and Apple
+/// Owns the Firebase session: email and password, Google and Apple
 /// sign-in, sign-out and account deletion. Screens only read `phase`,
 /// `isWorking` and `errorKey`.
 @MainActor
@@ -143,18 +142,6 @@ final class AuthService {
                 withIDToken: idToken,
                 accessToken: result.user.accessToken.tokenString
             )
-            try await Auth.auth().signIn(with: credential)
-        }
-    }
-
-    // MARK: - Microsoft
-
-    func signInWithMicrosoft() async {
-        await run {
-            let provider = OAuthProvider(providerID: "microsoft.com")
-            provider.customParameters = ["prompt": "select_account"]
-            provider.scopes = ["email", "profile"]
-            let credential = try await provider.credential(with: nil)
             try await Auth.auth().signIn(with: credential)
         }
     }

@@ -105,7 +105,7 @@ struct AdminUserDetailView: View {
                 Text(AdminFormat.date(session.date, time: true))
                     .font(.caption)
                     .foregroundStyle(theme.textFaint)
-                HStack(spacing: 7) {
+                FlowLayout {
                     ChipView(text: "\(max(1, Int((Double(session.durationSeconds) / 60).rounded()))) min", icon: "clock.fill")
                     if session.lowEnergy {
                         ChipView(text: t("lowEnergy.title"), icon: "leaf.fill", tint: theme.ok)

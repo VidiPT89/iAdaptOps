@@ -177,8 +177,7 @@ struct SectionHeader: View {
 struct ProgressRing: View {
     let progress: Double
     var lineWidth: CGFloat = 10
-    var showsPercentage: Bool = true
-    var centerText: String? = nil
+    let centerText: String
     var centerCaption: String? = nil
 
     let theme = Theme.shared
@@ -199,15 +198,9 @@ struct ProgressRing: View {
                 .animation(theme.springAnimation, value: progress)
 
             VStack(spacing: 0) {
-                if let centerText {
-                    Text(centerText)
-                        .font(.title3.bold().monospacedDigit())
-                        .foregroundStyle(theme.text)
-                } else if showsPercentage {
-                    Text("\(Int((progress * 100).rounded()))%")
-                        .font(.subheadline.bold().monospacedDigit())
-                        .foregroundStyle(theme.text)
-                }
+                Text(centerText)
+                    .font(.title3.bold().monospacedDigit())
+                    .foregroundStyle(theme.text)
                 if let centerCaption {
                     Text(centerCaption)
                         .font(.caption2)
@@ -257,11 +250,10 @@ struct LanguagePill: View {
 }
 
 /// Standard screen header: large title on the left, language pill on the right.
-struct ScreenHeader<Trailing: View>: View {
+struct ScreenHeader: View {
     /// Already translated, so a screen can add to it (a name, a date).
     let title: String
     var subtitle: String? = nil
-    @ViewBuilder var trailing: Trailing
 
     let theme = Theme.shared
 
@@ -280,17 +272,13 @@ struct ScreenHeader<Trailing: View>: View {
                 }
             }
             Spacer()
-            trailing
+            LanguagePill()
         }
     }
 }
 
-extension ScreenHeader where Trailing == LanguagePill {
-    init(title: String, subtitle: String? = nil) {
-        self.init(title: title, subtitle: subtitle) { LanguagePill() }
-    }
-
+extension ScreenHeader {
     init(titleKey: String, subtitle: String? = nil) {
-        self.init(title: t(titleKey), subtitle: subtitle) { LanguagePill() }
+        self.init(title: t(titleKey), subtitle: subtitle)
     }
 }

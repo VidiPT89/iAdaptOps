@@ -46,12 +46,20 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task {
+                session?.viewModel.refresh()
                 await auth.refreshUser()
                 await session?.viewModel.synchronize()
+                session?.viewModel.scheduleReminders()
             }
         }
+        // Midnight with the app open.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            session?.viewModel.refresh()
+        }
+        // The widget and the reminders hold text that is already translated.
         .onChange(of: LocalizationManager.shared.current) { _, _ in
-            session?.viewModel.rescheduleReminderIfNeeded()
+            session?.viewModel.refresh()
+            session?.viewModel.scheduleReminders()
         }
         .onChange(of: systemColorScheme) { _, newValue in
             withAnimation(.easeInOut(duration: 0.3)) {
@@ -96,7 +104,7 @@ struct RootView: View {
         #if DEBUG
         if DebugLaunch.isGuest { DebugLaunch.seed(newSession.viewModel) }
         #endif
-        newSession.viewModel.rescheduleReminderIfNeeded()
+        newSession.viewModel.scheduleReminders()
         session = newSession
         isSyncing = false
     }

@@ -81,7 +81,7 @@ struct DayDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(t("week.n", day.week)) · \(t(day.weekdayKey))")
+                    Text("\(t("week.n", day.week)) · \(viewModel.dayLabel(day))")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(theme.accent)
                     Text(t(day.titleKey))

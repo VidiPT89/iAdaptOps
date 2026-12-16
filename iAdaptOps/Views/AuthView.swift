@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Sign in or create an account, with email and password or in one tap with
-/// Apple, Google or Microsoft.
+/// Apple or Google.
 struct AuthView: View {
     let auth: AuthService
 
@@ -274,15 +274,7 @@ struct AuthView: View {
             appleButton
 
             if FirebaseSetup.isGoogleAvailable {
-                providerButton("auth.continueGoogle", mark: AnyView(GoogleMark())) {
-                    Task { await auth.signInWithGoogle() }
-                }
-            }
-
-            if FirebaseSetup.isMicrosoftAvailable {
-                providerButton("auth.continueMicrosoft", mark: AnyView(MicrosoftMark())) {
-                    Task { await auth.signInWithMicrosoft() }
-                }
+                googleButton
             }
         }
     }
@@ -310,11 +302,13 @@ struct AuthView: View {
         .buttonStyle(PressableButtonStyle())
     }
 
-    private func providerButton(_ titleKey: String, mark: AnyView, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private var googleButton: some View {
+        Button {
+            Task { await auth.signInWithGoogle() }
+        } label: {
             HStack(spacing: 10) {
-                mark.frame(width: 18, height: 18)
-                Text(t(titleKey))
+                GoogleMark().frame(width: 18, height: 18)
+                Text(t("auth.continueGoogle"))
                     .font(.system(size: 17, weight: .semibold))
             }
             .foregroundStyle(theme.text)
@@ -403,24 +397,6 @@ private struct GoogleMark: View {
             bar.move(to: center)
             bar.addLine(to: CGPoint(x: rect.maxX + lineWidth / 2, y: center.y))
             context.stroke(bar, with: .color(Color(hex: 0x4285F4)), lineWidth: lineWidth)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// The Microsoft four-square logo.
-private struct MicrosoftMark: View {
-    var body: some View {
-        let colors = [Color(hex: 0xF25022), Color(hex: 0x7FBA00), Color(hex: 0x00A4EF), Color(hex: 0xFFB900)]
-        Grid(horizontalSpacing: 1.5, verticalSpacing: 1.5) {
-            GridRow {
-                Rectangle().fill(colors[0])
-                Rectangle().fill(colors[1])
-            }
-            GridRow {
-                Rectangle().fill(colors[2])
-                Rectangle().fill(colors[3])
-            }
         }
         .accessibilityHidden(true)
     }

@@ -44,7 +44,7 @@ struct ThemePalette {
         accentDark: Color(hex: 0xdd7400),
         text: Color(hex: 0xe2e8f0),
         textDim: Color(hex: 0x94a3b8),
-        textFaint: Color(hex: 0x5b6474),
+        textFaint: Color(hex: 0x7a8598),
         danger: Color(hex: 0xef4444),
         ok: Color(hex: 0x22c55e),
         rest: Color(hex: 0x38bdf8)
@@ -61,7 +61,7 @@ struct ThemePalette {
         accentDark: Color(hex: 0x8f4300),
         text: Color(hex: 0x17140f),
         textDim: Color(hex: 0x5c574f),
-        textFaint: Color(hex: 0x8f897e),
+        textFaint: Color(hex: 0x6b665c),
         danger: Color(hex: 0xc62828),
         ok: Color(hex: 0x15803d),
         rest: Color(hex: 0x0369a1)
@@ -172,13 +172,12 @@ final class Theme {
 }
 
 extension Color {
-    init(hex: UInt32, alpha: Double = 1) {
+    init(hex: UInt32) {
         self.init(
             .sRGB,
             red: Double((hex >> 16) & 0xff) / 255,
             green: Double((hex >> 8) & 0xff) / 255,
-            blue: Double(hex & 0xff) / 255,
-            opacity: alpha
+            blue: Double(hex & 0xff) / 255
         )
     }
 }

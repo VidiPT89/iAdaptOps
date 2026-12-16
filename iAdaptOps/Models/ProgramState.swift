@@ -18,6 +18,9 @@ final class ProgramState {
     /// last answered. Synced to a private document only the owner can read.
     var healthProfileJSON: String? = nil
     var healthUpdatedAt: Date? = nil
+    /// Set while the plan is on hold, during a flare for instance. Kept on
+    /// this device only.
+    var pausedSince: Date? = nil
 
     init(
         startDate: Date,

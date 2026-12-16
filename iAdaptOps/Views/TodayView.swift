@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 struct TodayView: View {
@@ -8,6 +9,9 @@ struct TodayView: View {
     @State private var activeDay: ProgramDay?
     @State private var appeared = false
     @State private var showsQuestionnaire = false
+    @State private var recoveryFeedback: RecoveryAnswer?
+    @Environment(\.requestReview) private var requestReview
+    @AppStorage("askedForReview") private var askedForReview = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let theme = Theme.shared
@@ -24,7 +28,13 @@ struct TodayView: View {
                     questionnaireCard
                 }
 
-                if viewModel.isProgramComplete {
+                if !viewModel.isPaused { paceCards }
+
+                if viewModel.isPaused {
+                    PausedCard(easesBack: !viewModel.variant.isFixed) {
+                        withAnimation(theme.springAnimation) { viewModel.resumeProgram() }
+                    }
+                } else if viewModel.isProgramComplete {
                     completeCard
                 } else if viewModel.daysUntilStart > 0 {
                     upcomingCard
@@ -53,7 +63,7 @@ struct TodayView: View {
         .sheet(isPresented: $showsQuestionnaire) {
             HealthQuestionnaireSheet(viewModel: viewModel)
         }
-        .fullScreenCover(item: $activeDay) { day in
+        .fullScreenCover(item: $activeDay, onDismiss: askForReviewIfFitting) { day in
             SessionPlayerView(
                 day: day,
                 lowEnergy: viewModel.lowEnergyToday,
@@ -80,10 +90,44 @@ struct TodayView: View {
         let formatter = DateFormatter()
         formatter.locale = LocalizationManager.shared.current.locale
         formatter.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
-        return formatter.string(from: Date()).capitalizedFirst
+        return formatter.string(from: viewModel.today).capitalizedFirst
+    }
+
+    /// Once ever; the system also limits how often it really shows.
+    private func askForReviewIfFitting() {
+        guard !askedForReview, viewModel.isGoodMomentForReview else { return }
+        askedForReview = true
+        requestReview()
     }
 
     // MARK: - Cards
+
+    /// The recovery question, then what came of it, then the offer to step up.
+    @ViewBuilder
+    private var paceCards: some View {
+        if viewModel.sessionAwaitingRecovery != nil {
+            RecoveryCard { answer in
+                withAnimation(theme.springAnimation) {
+                    viewModel.answerRecovery(answer)
+                    recoveryFeedback = answer
+                }
+            }
+        } else if viewModel.offersStepUp {
+            StepUpCard { accepted in
+                withAnimation(theme.springAnimation) {
+                    viewModel.answerStepUp(accepted)
+                    recoveryFeedback = nil
+                }
+            }
+        } else if let recoveryFeedback {
+            RecoveryFeedbackCard(answer: recoveryFeedback) {
+                withAnimation(theme.springAnimation) {
+                    viewModel.pauseProgram()
+                    self.recoveryFeedback = nil
+                }
+            }
+        }
+    }
 
     /// For accounts created before the questionnaire existed: the plan is
     /// still generated, but only from safe defaults until it is answered.
@@ -127,12 +171,17 @@ struct TodayView: View {
             .frame(width: 78, height: 78)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(t("today.progress"))
+                Text(viewModel.cycle.number > 1
+                    ? "\(t("today.progress")) · \(t("cycle.n", viewModel.cycle.number))"
+                    : t("today.progress"))
                     .font(.headline)
                     .foregroundStyle(theme.text)
 
                 chips {
-                    ChipView(text: "\(viewModel.weeksCompleted) \(t("today.weeksDone"))", icon: "calendar")
+                    ChipView(
+                        text: "\(viewModel.weeksCompleted) \(t(viewModel.weeksCompleted == 1 ? "today.weekDone" : "today.weeksDone"))",
+                        icon: "calendar"
+                    )
                     ChipView(text: "\(viewModel.totalMinutes) min", icon: "clock.fill")
                 }
             }
@@ -193,6 +242,12 @@ struct TodayView: View {
                         Spacer(minLength: 0)
                     }
                 }
+            }
+
+            if viewModel.isPaceHeldBack {
+                Label(t("pace.heldBack"), systemImage: "leaf.fill")
+                    .font(.caption)
+                    .foregroundStyle(theme.textDim)
             }
 
             lowEnergyToggle
@@ -432,6 +487,18 @@ struct TodayView: View {
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(theme.textDim)
+
+            // Not on the day of the last session: that one is for resting.
+            if !viewModel.hasTrainedToday, let first = viewModel.day(at: 1) {
+                Text(t("cycle.body"))
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(theme.textDim)
+                GradientButton(titleKey: "cycle.start", icon: "arrow.clockwise") {
+                    Haptics.impact(.medium)
+                    activeDay = viewModel.playable(first)
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(24)

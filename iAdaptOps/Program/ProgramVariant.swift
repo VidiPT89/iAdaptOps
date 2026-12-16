@@ -24,13 +24,12 @@ enum ProgramVariant: String, CaseIterable, Identifiable {
         self = id.flatMap(ProgramVariant.init(rawValue:)) ?? .personalized
     }
 
-    func days(profile: HealthProfile?) -> [ProgramDay] {
+    func days(profile: HealthProfile?, cycle: Int = 1) -> [ProgramDay] {
         switch self {
-        case .personalized: return CarePlanGenerator.days(for: profile ?? .empty)
+        case .personalized: return CarePlanGenerator.days(for: profile ?? .empty, cycle: cycle)
         case .anaChallenge: return Self.anaChallengeDays
         }
     }
-
 
     // MARK: - Ana's challenge
 

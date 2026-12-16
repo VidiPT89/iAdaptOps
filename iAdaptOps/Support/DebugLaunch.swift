@@ -16,6 +16,8 @@ enum DebugLaunch {
     static var tab: String? { environment["IADAPTOPS_TAB"] }
     static var lowEnergy: Bool { environment["IADAPTOPS_LOWENERGY"] == "1" }
     static var seated: Bool { environment["IADAPTOPS_SEATED"] == "1" }
+    /// Opens the workout history on top of Settings.
+    static var showsHistory: Bool { environment["IADAPTOPS_HISTORY"] == "1" }
     /// Opens the guided session for the next workout straight away.
     static var autoplay: Bool { environment["IADAPTOPS_PLAY"] == "1" }
 

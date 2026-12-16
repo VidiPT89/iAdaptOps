@@ -13,6 +13,8 @@ private final class FakeCloud: CloudSyncing {
     var invitedProgramID: String?
     var profileName: String?
     var health: RemoteHealth?
+    /// Runs once the answer is read but before it is handed back.
+    var beforeAnswering: (() async -> Void)?
 
     func claimProfile(name: String?, email: String?) async throws {
         guard isReachable else { throw URLError(.notConnectedToInternet) }
@@ -22,11 +24,16 @@ private final class FakeCloud: CloudSyncing {
 
     func fetch() async throws -> CloudSnapshot {
         guard isReachable else { throw URLError(.notConnectedToInternet) }
-        return CloudSnapshot(state: state, sessions: Array(sessions.values), programID: programID, health: health)
+        let answer = CloudSnapshot(state: state, sessions: Array(sessions.values), programID: programID, health: health)
+        await beforeAnswering?()
+        return answer
     }
 
     func save(state: RemoteState) async throws { self.state = state }
-    func save(session: RemoteSession) async throws { sessions[session.id] = session }
+    func save(session: RemoteSession) async throws {
+        guard isReachable else { throw URLError(.notConnectedToInternet) }
+        sessions[session.id] = session
+    }
     func save(health: RemoteHealth) async throws { self.health = health }
     func deleteSession(id: String) async throws { sessions[id] = nil }
 
@@ -113,6 +120,58 @@ final class CloudSyncTests: XCTestCase {
 
         await second.synchronize()
         XCTAssertEqual(second.completedDayIndices, [2])
+    }
+
+    func testACorrectedCheckInReachesTheOtherPhone() async throws {
+        let cloud = FakeCloud()
+        let first = try makeDevice(cloud)
+        first.startProgram(startDate: Date(), reminderTime: nil, medicalClearance: true)
+        let id = try XCTUnwrap(first.complete(day: day1, durationSeconds: 900, lowEnergy: false, energy: 2, note: "Cansaço"))
+        await settle()
+        let second = try makeDevice(cloud)
+        await second.synchronize()
+
+        first.updateCheckIn(id, energy: 4, discomfort: nil, note: nil)
+        await settle()
+        await second.synchronize()
+        await settle()
+
+        XCTAssertEqual(second.sessions.first?.energy, 4)
+        XCTAssertNil(second.sessions.first?.note)
+        XCTAssertEqual(cloud.sessions[id]?.energy, 4, "The older copy must not win")
+    }
+
+    func testACheckInThatNeverArrivedIsSentAgain() async throws {
+        let cloud = FakeCloud()
+        let phone = try makeDevice(cloud)
+        phone.startProgram(startDate: Date(), reminderTime: nil, medicalClearance: true)
+        let id = try XCTUnwrap(phone.complete(day: day1, durationSeconds: 900, lowEnergy: false))
+        await settle()
+        cloud.isReachable = false
+        phone.updateCheckIn(id, energy: 5, discomfort: 1, note: nil)
+        await settle()
+        XCTAssertNil(cloud.sessions[id]?.energy)
+
+        cloud.isReachable = true
+        await phone.synchronize()
+        await settle()
+        XCTAssertEqual(cloud.sessions[id]?.energy, 5)
+        XCTAssertEqual(phone.sessions.first?.energy, 5)
+        XCTAssertEqual(phone.sessions.first?.isSynced, true)
+    }
+
+    func testAWorkoutFinishedWhileTheCloudAnswersIsKept() async throws {
+        let cloud = FakeCloud()
+        let phone = try makeDevice(cloud)
+        phone.startProgram(startDate: Date(), reminderTime: nil, medicalClearance: true)
+        await settle()
+        let day = day1
+        cloud.beforeAnswering = {
+            phone.complete(day: day, durationSeconds: 900, lowEnergy: false)
+            await self.settle()
+        }
+        await phone.synchronize()
+        XCTAssertEqual(phone.completedDayIndices, [1])
     }
 
     func testTheMostRecentSettingsChangeWins() async throws {
@@ -242,7 +301,7 @@ final class CloudSyncTests: XCTestCase {
         )
         XCTAssertTrue(Set(session.fields.keys).isSubset(of: sessionFields))
         XCTAssertTrue(session.fields["dayIndex"] is Int)
-        XCTAssertLessThanOrEqual(SessionCompleteView.noteLimit, 500)
+        XCTAssertLessThanOrEqual(CheckIn.noteLimit, 500)
     }
 
     func testTimeoutGivesUpOnWorkThatNeverStops() async {

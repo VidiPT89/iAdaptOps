@@ -36,7 +36,8 @@ final class TranslationsTests: XCTestCase {
             Translations.floorCues,
             Translations.account,
             Translations.care,
-            Translations.health
+            Translations.health,
+            Translations.pacing
         ]
         let total = parts.reduce(0) { $0 + $1.count }
         XCTAssertEqual(

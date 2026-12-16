@@ -10,7 +10,10 @@ struct AdminUserSummary: Identifiable, Equatable {
     var startDate: Date?
     var sessions: [RemoteSession]
 
-    var completedDays: Int { Set(sessions.map(\.dayIndex)).count }
+    /// In the current cycle, as the person sees it.
+    var completedDays: Int {
+        ProgramCycle.current(of: sessions.map { ($0.dayIndex, $0.date) }).completedDays.count
+    }
     var lastWorkout: Date? { sessions.map(\.date).max() }
 
     /// Most recent first, as the history screen shows it.

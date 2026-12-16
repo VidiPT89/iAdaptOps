@@ -23,7 +23,9 @@ enum WidgetBridge {
             total: ProgramData.totalDays,
             startDate: state.startDate,
             lastWorkoutDate: viewModel.sessions.first?.date,
-            next: next
+            next: viewModel.isProgramComplete ? nil : next,
+            trainingWeekdays: viewModel.trainingWeekdays.sorted(),
+            isPaused: viewModel.isPaused
         )
         if WidgetSnapshot.save(snapshot) {
             WidgetCenter.shared.reloadAllTimelines()

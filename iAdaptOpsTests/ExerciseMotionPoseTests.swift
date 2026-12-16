@@ -82,7 +82,7 @@ final class ExerciseMotionPoseTests: XCTestCase {
     func testOnlyIsometricHoldsBreathe() {
         for kind in ExerciseMotionKind.allCases {
             let breathes = samplePhases.contains { ExerciseMotionPose.pose(for: kind, phase: $0).breathing > 0 }
-            XCTAssertEqual(breathes, kind.hasBreathingGlow, "\(kind.rawValue) breathing glow")
+            XCTAssertEqual(breathes, [.wallSit, .childsPose, .breathing].contains(kind), "\(kind.rawValue) breathing glow")
         }
     }
 
@@ -144,5 +144,11 @@ final class ExerciseMotionPoseTests: XCTestCase {
         let sumo = ExerciseMotionPose.pose(for: .sumoSquat, phase: 0.25)
         let squat = ExerciseMotionPose.pose(for: .squat, phase: 0.25)
         XCTAssertGreaterThan(sumo.footR.x - sumo.footL.x, squat.footR.x - squat.footL.x)
+    }
+}
+
+private extension StickPose {
+    var joints: [CGPoint] {
+        [head, neck, hip, elbowL, handL, elbowR, handR, kneeL, footL, kneeR, footR]
     }
 }

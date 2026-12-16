@@ -5,6 +5,8 @@ struct HistoryView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var pendingDeletion: CompletedSession?
+    @State private var editing: CompletedSession?
+    @State private var report: ReportFile?
     let theme = Theme.shared
 
     var body: some View {
@@ -18,7 +20,9 @@ struct HistoryView: View {
                         .padding(.horizontal, 32)
                         .padding(.top, 60)
                 } else {
-                    VStack(spacing: 11) {
+                    LazyVStack(spacing: 11) {
+                        CheckInTrends(sessions: viewModel.sessions)
+                        reportButton
                         ForEach(viewModel.sessions) { session in
                             row(session)
                         }
@@ -37,6 +41,8 @@ struct HistoryView: View {
                         .tint(theme.accent)
                 }
             }
+            .sheet(item: $editing) { CheckInSheet(session: $0, viewModel: viewModel) }
+            .sheet(item: $report) { ShareSheet(items: [$0.url]) }
             .alert(
                 t("history.deleteTitle"),
                 isPresented: Binding(
@@ -54,6 +60,20 @@ struct HistoryView: View {
                 Text(t("history.deleteBody"))
             }
         }
+    }
+
+    private var reportButton: some View {
+        VStack(spacing: 8) {
+            OutlineButton(titleKey: "report.share", icon: "square.and.arrow.up") {
+                report = ProgressReport.write(sessions: viewModel.sessions, name: viewModel.profile.name)
+                    .map(ReportFile.init)
+            }
+            Text(t("report.note"))
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(theme.textDim)
+        }
+        .padding(.vertical, 6)
     }
 
     private func row(_ session: CompletedSession) -> some View {
@@ -77,7 +97,7 @@ struct HistoryView: View {
                     .font(.caption)
                     .foregroundStyle(theme.textFaint)
 
-                HStack(spacing: 7) {
+                FlowLayout {
                     ChipView(text: "\(session.minutes) min", icon: "clock.fill")
                     if session.lowEnergy {
                         ChipView(text: t("lowEnergy.title"), icon: "leaf.fill", tint: theme.ok)
@@ -100,18 +120,25 @@ struct HistoryView: View {
 
             Spacer(minLength: 0)
 
-            Button {
-                pendingDeletion = session
-            } label: {
-                Image(systemName: "trash")
-                    .font(.caption)
-                    .foregroundStyle(theme.textFaint)
+            VStack(spacing: 0) {
+                rowButton("square.and.pencil", "history.editCheckIn") { editing = session }
+                rowButton("trash", "action.delete") { pendingDeletion = session }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(t("action.delete"))
         }
         .padding(14)
         .panelBackground()
+    }
+
+    private func rowButton(_ icon: String, _ labelKey: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.footnote)
+                .foregroundStyle(theme.textFaint)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(t(labelKey))
     }
 
     private func formatted(_ date: Date) -> String {
@@ -121,4 +148,9 @@ struct HistoryView: View {
         formatter.timeStyle = .short
         return formatter.string(from: date)
     }
+}
+
+private struct ReportFile: Identifiable {
+    let url: URL
+    var id: URL { url }
 }

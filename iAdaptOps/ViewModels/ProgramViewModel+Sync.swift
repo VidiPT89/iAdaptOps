@@ -14,10 +14,16 @@ extension ProgramViewModel {
     func synchronize() async {
         guard let sync, let context else { return }
         try? await sync.claimProfile(name: profile.name, email: profile.email)
+        // What the cloud had already confirmed before asking it again, to tell
+        // apart what changes here while the answer is on its way.
+        let confirmed = Dictionary(
+            sessions.filter(\.isSynced).map { ($0.uuid, RemoteSession($0)) },
+            uniquingKeysWith: { first, _ in first }
+        )
         guard let snapshot = try? await sync.fetch() else { return }
 
         mergeState(snapshot.state, into: context)
-        mergeSessions(snapshot.sessions, into: context)
+        mergeSessions(snapshot.sessions, confirmed: confirmed, into: context)
         applyAssignedProgram(snapshot.programID, in: context)
         mergeHealth(snapshot.health, in: context)
 
@@ -75,8 +81,7 @@ extension ProgramViewModel {
         }
     }
 
-    private func mergeSessions(_ remote: [RemoteSession], into context: ModelContext) {
-        let remoteIDs = Set(remote.map(\.id))
+    private func mergeSessions(_ remote: [RemoteSession], confirmed: [String: RemoteSession], into context: ModelContext) {
         let localIDs = Set(sessions.map(\.uuid))
 
         for record in remote where !localIDs.contains(record.id) {
@@ -94,13 +99,26 @@ extension ProgramViewModel {
         }
 
         for local in sessions {
-            if remoteIDs.contains(local.uuid) {
-                local.isSynced = true
-            } else if local.isSynced {
-                context.delete(local)
-            } else {
+            let record = remote.first { $0.id == local.uuid }
+            if !local.isSynced {
+                // Not confirmed yet, so this copy is the newer one; anything it
+                // is missing was added elsewhere.
+                local.energy = local.energy ?? record?.energy
+                local.discomfort = local.discomfort ?? record?.discomfort
+                local.note = local.note ?? record?.note
                 push(local)
+            } else if confirmed[local.uuid] == RemoteSession(local) {
+                // Untouched here: the cloud decides.
+                if let record {
+                    local.energy = record.energy
+                    local.discomfort = record.discomfort
+                    local.note = record.note
+                } else {
+                    context.delete(local)
+                }
             }
+            // Otherwise it was saved and confirmed while the answer was on its
+            // way, and the answer is already out of date.
         }
     }
 
@@ -123,8 +141,9 @@ extension ProgramViewModel {
         let record = RemoteSession(session)
         Task {
             guard (try? await sync.save(session: record)) != nil else { return }
-            // Looked up again: the row may have been deleted meanwhile.
-            if let saved = sessions.first(where: { $0.uuid == record.id }) {
+            // Looked up again: the row may have been deleted meanwhile,
+            // or changed again, and then the later upload confirms it.
+            if let saved = sessions.first(where: { $0.uuid == record.id }), RemoteSession(saved) == record {
                 saved.isSynced = true
                 try? context?.save()
             }

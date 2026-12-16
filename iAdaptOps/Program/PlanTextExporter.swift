@@ -52,7 +52,8 @@ enum PlanTextExporter {
         lines.append("")
 
         for day in days {
-            lines.append("\(t(day.weekdayKey)) · \(t("day.n", day.index)): \(t(day.titleKey))")
+            let weekday = ReminderManager.weekdays == ReminderManager.defaultWeekdays ? "\(t(day.weekdayKey)) · " : ""
+            lines.append("\(weekday)\(t("day.n", day.index)): \(t(day.titleKey))")
             for exercise in day.exercises {
                 lines.append("   · \(exercise.displayName)")
             }

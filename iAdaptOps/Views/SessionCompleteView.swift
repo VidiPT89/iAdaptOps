@@ -9,9 +9,7 @@ struct SessionCompleteView: View {
     let onFinish: (_ energy: Int?, _ discomfort: Int?, _ note: String?, _ showProgram: Bool) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var energy: Int?
-    @State private var discomfort: Int?
-    @State private var note = ""
+    @State private var checkIn = CheckIn()
     @State private var checkmarkIn = false
 
     let theme = Theme.shared
@@ -29,7 +27,7 @@ struct SessionCompleteView: View {
                     badge
                     headline
                     stats
-                    checkIn
+                    CheckInForm(checkIn: $checkIn)
                     GradientButton(titleKey: "action.done", icon: "checkmark") {
                         finish(showProgram: false)
                     }
@@ -51,12 +49,8 @@ struct SessionCompleteView: View {
         }
     }
 
-    /// Matches the limit enforced by the database rules.
-    static let noteLimit = 500
-
     private func finish(showProgram: Bool) {
-        let trimmed = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.noteLimit))
-        onFinish(energy, discomfort, trimmed.isEmpty ? nil : trimmed, showProgram)
+        onFinish(checkIn.energy, checkIn.discomfort, checkIn.trimmedNote, showProgram)
     }
 
     // MARK: - Pieces
@@ -136,77 +130,6 @@ struct SessionCompleteView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
         .panelBackground()
-    }
-
-    private var checkIn: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(t("checkin.title"))
-                    .font(.headline)
-                    .foregroundStyle(theme.text)
-                Text(t("checkin.optional"))
-                    .font(.caption)
-                    .foregroundStyle(theme.textFaint)
-            }
-
-            scale(titleKey: "checkin.energy", range: 1...5, selection: $energy)
-            scale(titleKey: "checkin.discomfort", range: 0...10, selection: $discomfort)
-
-            VStack(alignment: .leading, spacing: 7) {
-                Text(t("checkin.note"))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(theme.textDim)
-                TextField(t("checkin.notePlaceholder"), text: $note, axis: .vertical)
-                    .font(.subheadline)
-                    .lineLimit(1...3)
-                    .onChange(of: note) { _, value in
-                        if value.count > Self.noteLimit { note = String(value.prefix(Self.noteLimit)) }
-                    }
-                    .padding(11)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(theme.panel2)
-                    )
-            }
-        }
-        .padding(18)
-        .panelBackground()
-    }
-
-    private func scale(titleKey: String, range: ClosedRange<Int>, selection: Binding<Int?>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(t(titleKey))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(theme.textDim)
-
-            HStack(spacing: 5) {
-                ForEach(Array(range), id: \.self) { value in
-                    let isSelected = selection.wrappedValue == value
-                    Button {
-                        Haptics.selection()
-                        withAnimation(theme.snappyAnimation) {
-                            selection.wrappedValue = isSelected ? nil : value
-                        }
-                    } label: {
-                        Text("\(value)")
-                            .font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(isSelected ? theme.onAccent : theme.textDim)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .background {
-                                if isSelected {
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .fill(theme.accentGradient)
-                                } else {
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .fill(theme.panel2)
-                                }
-                            }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
     }
 }
 

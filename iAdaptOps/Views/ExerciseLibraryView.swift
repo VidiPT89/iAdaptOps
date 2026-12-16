@@ -125,6 +125,7 @@ struct ExerciseLibraryView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     private func card(_ exercise: Exercise) -> some View {
